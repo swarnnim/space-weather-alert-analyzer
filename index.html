@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Weather Alert Analyzer — Should you care today?</title>
+<meta name="description" content="Live NOAA space-weather data translated into plain language: what it means for GPS, flights, power grids, radio and aurora tonight. Built for PromptWars x 7Blocks.">
+<meta property="og:title" content="Space Weather Alert Analyzer">
+<meta property="og:description" content="Space weather, translated. Live NOAA SWPC data → plain-language alerts for everyday tech.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#070b14">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#070b14;--panel:#0e1626;--panel2:#121d33;--line:#1e2c47;--text:#e8eefb;--muted:#9fb0cc;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--orange:#fb923c;--red:#f87171;--violet:#a78bfa}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#13294d 0%,var(--bg) 55%);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+a{color:var(--accent)} .wrap{max-width:1120px;margin:0 auto;padding:20px 16px 64px}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0 8px}
+.brand{display:flex;gap:12px;align-items:center}.brand .mark{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#38bdf8);display:grid;place-items:center;font-size:22px}
+.brand h1{font-size:20px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);background:var(--panel);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--muted)}
+button{cursor:pointer} .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px}
+.btn[aria-pressed="true"]{background:#0c3a55;border-color:var(--accent);color:#fff}
+.hero{display:grid;grid-template-columns:1.3fr .7fr;gap:16px;margin-top:14px}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:20px}
+.hero h2{margin:0 0 6px;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.verdict{font-size:clamp(24px,4vw,38px);line-height:1.15;margin:6px 0 10px;font-weight:800}
+.sub{color:var(--muted);max-width:62ch}.meta{color:var(--muted);font-size:13px;margin-top:12px}
+.scoreWrap{display:flex;gap:18px;align-items:center}.ring{width:132px;height:132px;flex:0 0 auto}
+.ring circle{fill:none;stroke-width:11}.ring .track{stroke:#1c2b47}.ring .val{stroke:var(--green);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.scoreNum{font-size:34px;font-weight:800}.gscale{display:inline-block;padding:5px 10px;border-radius:999px;font-weight:700;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}@media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}.kpi b{font-size:22px;display:block}.kpi span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}@media(max-width:920px){.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.grid{grid-template-columns:1fr}}
+.impact h3{margin:0 0 6px;font-size:16px}.impact p{margin:0;color:var(--muted);font-size:14px}
+.level{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px;display:inline-block;margin-bottom:8px}
+.l0{background:#063f2e;color:#6ee7b7}.l1{background:#4a3503;color:#fcd34d}.l2{background:#4a2403;color:#fdba74}.l3{background:#4a0d0d;color:#fca5a5}
+section{margin-top:22px} section>h2{font-size:20px;margin:0 0 4px} .hint{color:var(--muted);font-size:14px;margin:0 0 12px}
+.chartBox{height:320px}.alert{border-left:4px solid var(--amber);background:var(--panel);border-radius:10px;padding:12px 14px;margin:10px 0}
+.alert pre{white-space:pre-wrap;font-family:inherit;font-size:13px;color:var(--muted);margin:6px 0 0;max-height:120px;overflow:auto}
+.strip{display:flex;gap:10px;overflow:auto;padding-bottom:6px}.strip .cell{min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left}th{color:var(--muted);font-weight:600}
+.skel{height:18px;border-radius:6px;background:linear-gradient(90deg,#16233c,#1e3054,#16233c);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}@keyframes sh{to{background-position:-200% 0}}
+.drawer{display:none;margin-top:12px}.drawer.open{display:block}
+footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
+.notice{background:#2a2103;border:1px solid #6b5510;color:#fde68a;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:14px;display:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><div class="mark" aria-hidden="true">☀️</div><div><h1>Space Weather Alert Analyzer</h1><p>Space weather, translated — live NOAA data in plain language</p></div></div>
+  <div class="pills"><span class="pill">PromptWars × 7Blocks</span><span class="pill">Problem #4</span><span class="pill" id="livePill">● Connecting to NOAA…</span></div>
+</header>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+  <button class="btn" id="eli5Btn" aria-pressed="false">Explain like I’m not a scientist</button>
+  <button class="btn" id="glossaryBtn" aria-expanded="false">Glossary</button>
+  <button class="btn" id="refreshBtn">↻ Refresh live data</button>
+</div>
+<div class="notice" id="sampleNotice" role="status">⚠️ One or more NOAA feeds could not be reached, so clearly-labelled <b>sample data</b> is shown for those panels. Live panels keep updating.</div>
+
+<div class="drawer card" id="glossary">
+  <h2 style="margin-top:0">Glossary (30 seconds)</h2>
+  <table><tr><th>Term</th><th>Plain meaning</th></tr>
+  <tr><td><b>Kp index (0–9)</b></td><td>How disturbed Earth’s magnetic field is. 0–2 quiet, 3–4 unsettled, 5+ geomagnetic storm.</td></tr>
+  <tr><td><b>G-scale (G0–G5)</b></td><td>NOAA storm strength. G1 = minor (Kp 5), G5 = extreme (Kp 9).</td></tr>
+  <tr><td><b>Solar wind</b></td><td>A stream of charged particles flowing from the Sun past Earth, typically ~300–500 km/s.</td></tr>
+  <tr><td><b>Bz (IMF)</b></td><td>The north–south tilt of the magnetic field carried by the solar wind. Strongly negative (southward) Bz lets energy into Earth’s magnetosphere — storms get stronger.</td></tr>
+  <tr><td><b>CME</b></td><td>Coronal mass ejection: a huge bubble of solar plasma. If aimed at Earth, it can trigger a storm 1–3 days later.</td></tr>
+  <tr><td><b>R / S scales</b></td><td>NOAA radio-blackout (R) and solar-radiation-storm (S) scales, 0 = none to 5 = extreme.</td></tr></table>
+</div>
+
+<div class="hero">
+  <div class="card">
+    <h2>Should you care today?</h2>
+    <div class="verdict" id="verdict"><div class="skel" style="width:80%"></div></div>
+    <p class="sub" id="verdictSub">Reading the latest NOAA SWPC feeds…</p>
+    <p class="meta" id="updatedAt">Last updated: —</p>
+    <p class="meta">Sources: NOAA Space Weather Prediction Center (SWPC) public JSON feeds — free, keyless, updated by NOAA. This page never exaggerates risk: quiet days are reported as quiet.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Space-weather score</h2>
+    <div class="scoreWrap">
+      <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Space weather score ring"><circle class="track" cx="60" cy="60" r="52"></circle><circle class="val" id="ringVal" cx="60" cy="60" r="52" stroke-dasharray="327" stroke-dashoffset="327"></circle><text x="60" y="58" text-anchor="middle" fill="#e8eefb" font-size="26" font-weight="800" id="ringNum">–</text><text x="60" y="78" text-anchor="middle" fill="#9fb0cc" font-size="11">/ 100 activity</text></svg>
+      <div><div class="scoreNum" id="scoreLabel">—</div><span class="gscale l0" id="gBadge">G0 · Quiet</span><p class="sub" style="font-size:14px;margin:10px 0 0" id="scoreExplain">Score blends current Kp, forecast peak, solar-wind speed and Bz. Higher = more disturbed.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><span>Current Kp</span><b id="kKp">—</b><small id="kKpT" style="color:var(--muted)">—</small></div>
+  <div class="kpi"><span>Forecast peak Kp (3 days)</span><b id="kPeak">—</b><small id="kPeakT" style="color:var(--muted)">—</small></div>
+  <div class="kpi"><span>Solar wind speed</span><b id="kWind">—</b><small style="color:var(--muted)">km/s · DSCOVR/ACE RTSW</small></div>
+  <div class="kpi"><span>Bz (IMF north–south)</span><b id="kBz">—</b><small style="color:var(--muted)">nT · negative = storm-fuelling</small></div>
+</div>
+
+<section><h2>What it means for everyday tech</h2><p class="hint" id="impactHint">Impact levels are derived from the live Kp/G-scale using NOAA’s published effect descriptions — context, not alarm.</p><div class="grid" id="impacts"></div></section>
+
+<section><h2>Next 3 days — Kp timeline</h2><p class="hint">Observed (solid history) and forecast Kp in 3-hour steps. The dashed line marks Kp 5, where a geomagnetic storm (G1) begins.</p><div class="card chartBox"><canvas id="kpChart" aria-label="Kp index timeline chart"></canvas></div></section>
+
+<section><h2>What changed in the last 24 hours</h2><p class="hint">Recent 3-hour Kp readings, newest last. Times shown in IST.</p><div class="strip" id="strip24"></div></section>
+
+<section><h2>What would change this verdict?</h2><p class="hint">Quiet-day honesty: here are the thresholds that would move today’s answer.</p><div class="card"><table id="thresholds"></table></div></section>
+
+<section><h2>NOAA alerts &amp; watches</h2><p class="hint">Latest official SWPC alert messages (newest first). Quiet periods often have few or routine messages only.</p><div id="alerts"><div class="skel"></div><div class="skel" style="width:70%"></div></div></section>
+
+<section><h2>NOAA R / S / G scales</h2><p class="hint">Today and the next two forecast days, exactly as published by NOAA.</p><div class="card"><table id="scales"></table></div></section>
+
+<footer>
+<p><b>Built by Swarnnim Agnihotri</b> for PromptWars × 7Blocks (Problem #4: Space Weather Alert Analyzer). Data: NOAA SWPC — <a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener">swpc.noaa.gov</a>. Not an official NOAA product; for awareness only, not for operational, aviation or safety decisions. Aurora latitude estimates are approximate (Kp-based rule of thumb; visibility also needs darkness, clear skies and low light pollution).</p>
+<p>Repo &amp; prompts: see the project README. Deployed as a static site — all data is fetched live in your browser.</p>
+</footer>
+</div>
+
+<script>
+const FEEDS={
+ kp:"https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+ kpf:"https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json",
+ alerts:"https://services.swpc.noaa.gov/products/alerts.json",
+ scales:"https://services.swpc.noaa.gov/products/noaa-scales.json",
+ wind:"https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+ mag:"https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json"
+};
+// Baked-in sample fallback (labelled in UI when used) — snapshot shape matches live feeds.
+const SAMPLE={
+ kp:[{time_tag:"2026-12-09T06:00:00",Kp:1.67},{time_tag:"2026-12-09T09:00:00",Kp:2.00}],
+ kpf:[{time_tag:"2026-12-09T09:00:00",kp:2.00,observed:"estimated"},{time_tag:"2026-12-10T00:00:00",kp:2.67,observed:"predicted"},{time_tag:"2026-12-10T12:00:00",kp:2.33,observed:"predicted"},{time_tag:"2026-12-11T12:00:00",kp:2.00,observed:"predicted"}],
+ alerts:[{product_id:"SAMPLE",issue_datetime:"2026-12-09 08:00:00.000",message:"Sample data: live NOAA alerts feed unreachable. No alert is implied by this sample."}],
+ scales:{"0":{DateStamp:"2026-12-09",R:{Scale:"0",Text:"none"},S:{Scale:"0",Text:"none"},G:{Scale:"0",Text:"none"}}},
+ wind:[{time_tag:"2026-12-09T08:00:00",proton_speed:380,active:true}], mag:[{time_tag:"2026-12-09T08:00:00",bz_gsm:1.2,bt:4.1,active:true}]
+};
+let ELI5=false, chart=null, sampleUsed=false;
+const $=id=>document.getElementById(id);
+const ist=t=>{try{return new Date(t.replace(" ","T")+(t.includes("Z")?"":"Z")).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST"}catch(e){return t}};
+async function getJSON(url,key){try{const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){sampleUsed=true;return SAMPLE[key]}}
+function gFromKp(kp){return kp>=9?5:kp>=8?4:kp>=7?3:kp>=6?2:kp>=5?1:0}
+function label(kp){return kp<2?"Quiet":kp<3?"Quiet to unsettled":kp<4?"Unsettled":kp<5?"Active":kp<6?"Minor storm (G1)":kp<7?"Moderate storm (G2)":kp<8?"Strong storm (G3)":kp<9?"Severe storm (G4)":"Extreme storm (G5)"}
+function auroraLat(kp){return Math.max(45,Math.round(67-kp*2.2))} // approx equatorward boundary rule of thumb
+function impacts(kp,wind,bz){
+ const g=gFromKp(kp), lvl=g===0?0:g===1?1:g===2?2:3;
+ const names=["No impact expected","Minor effects possible","Noticeable effects possible","Significant effects possible"];
+ const aur=auroraLat(kp);
+ const rows=[
+  {t:"📍 GPS & navigation",tech:`Kp ${kp.toFixed(2)} (G${g}): ${g===0?"satellite navigation operating normally; no space-weather degradation expected.":g===1?"minor, brief GPS accuracy wobbles possible at high latitudes.":"GPS degradation likely at high latitudes; survey-grade users should monitor corrections."}`,eli5:g===0?"Your phone’s GPS should work normally today.":"GPS may get slightly less accurate for a while, mostly near the poles.",act:g===0?"No action needed — use GPS normally.":g===1?"Precision users (surveying, drones): cross-check positions and expect brief drift.":"Avoid relying on single-receiver GPS for critical work; use corrections/multi-constellation and verify."},
+  {t:"📻 HF radio & communications",tech:g===0?"HF (shortwave) propagation normal for the season/time; no blackout conditions.":g===1?"Weak HF fading possible on polar paths.":"HF blackouts/fading likely on sunlit/polar paths; aviation polar routes may reroute comms.",eli5:g===0?"Long-distance radio should behave normally.":"Some long-distance radio signals may fade or drop out.",act:g===0?"No action needed.":"HF users: try alternative frequencies/paths; expect fading on polar routes."},
+  {t:"⚡ Power grids",tech:g===0?"No geomagnetically induced current concern at this level.":g===1?"Power systems: weak fluctuations possible; grid operators monitor.":"Grid operators may take action; voltage-control issues possible in extreme cases.",eli5:g===0?"No space-weather risk to electricity supply today.":"Power companies watch the grid more closely at this level.",act:g===0?"No action needed for households.":"Households: no action needed; grid operators monitor and manage network effects."},
+  {t:"✈️ Flights (polar routes)",tech:g===0?"No space-weather rerouting expected; radiation levels at cruise altitude normal.":g===1?"Minor radiation increase possible on polar routes; airlines monitor.":"Polar flights may be rerouted for radiation/comms reasons.",eli5:g===0?"Flights should run as scheduled.":"Flights near the poles might change route if this rises.",act:g===0?"No action needed — travel as planned.":"Polar-route passengers: check airline updates; crews follow operator space-weather procedures."},
+  {t:"🌌 Aurora tonight",tech:`Aurora may be visible down to roughly ${aur}° geomagnetic latitude if skies are dark and clear (Kp ${kp.toFixed(1)}). From India (≈8–35°N), aurora is not expected${kp>=7?" except possibly in extreme events — check live aurora maps":""}.`,eli5:`Northern lights tonight: likely only far north (around ${aur}° latitude). Not expected from India at this level.`,act:kp>=5?"Aurora watchers at high latitudes: head to dark skies after midnight, look north, allow 20 min for eyes to adapt.":"Aurora watchers: not worth a trip from India tonight — check again if Kp reaches 5+."},
+  {t:"🛰️ Satellites",tech:g===0?"Satellite operations normal; no elevated drag or charging concern.":g===1?"Minor satellite surface-charging possible.":"Satellite drag/charging increases; operators may safe sensitive systems.",eli5:g===0?"Satellites should be fine today.":"Satellites feel a bit more “weather” at this level.",act:g===0?"No action needed for satellite-service users.":"Operators monitor drag/charging; end users may see brief service degradation at higher levels."}
+ ];
+ return rows.map(r=>({...r,lvl,levelName:names[lvl]}));
+}
+function score(kp,peak,wind,bz){
+ let s=kp*8+Math.max(0,peak-kp)*3; if(wind)s+=Math.max(0,(wind-350)/40); if(bz!==null&&bz<0)s+=Math.min(15,-bz*1.6);
+ return Math.max(0,Math.min(100,Math.round(s)));
+}
+async function load(){
+ sampleUsed=false; $("livePill").textContent="● Updating…";
+ const [kp,kpf,alerts,scales,windArr,magArr]=await Promise.all([getJSON(FEEDS.kp,"kp"),getJSON(FEEDS.kpf,"kpf"),getJSON(FEEDS.alerts,"alerts"),getJSON(FEEDS.scales,"scales"),getJSON(FEEDS.wind,"wind"),getJSON(FEEDS.mag,"mag")]);
+ const latestKp=[...kp].sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1);
+ const kpNow=Number(latestKp.Kp??latestKp.kp??0);
+ const fut=kpf.filter(x=>x.observed!=="observed"); const peakRow=(fut.length?fut:kpf).reduce((m,x)=>Number(x.kp)>Number(m.kp)?x:m,(fut[0]||kpf[0]));
+ const peak=Number(peakRow.kp);
+ const windRow=[...windArr].filter(x=>x.active).sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1)||windArr.at(-1);
+ const magRow=[...magArr].filter(x=>x.active).sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1)||magArr.at(-1);
+ const wind=windRow?Number(windRow.proton_speed):null, bz=magRow?Number(magRow.bz_gsm):null;
+ const g=gFromKp(kpNow), sc=score(kpNow,peak,wind,bz);
+ $("sampleNotice").style.display=sampleUsed?"block":"none";
+ $("livePill").textContent=sampleUsed?"● Partial sample data":"● Live NOAA data";
+ $("verdict").textContent=ELI5?(g===0?"Today is calm in space — nothing to worry about.":"Space is a bit stormy today — here’s what it touches."):g===0?"Quiet space weather — no action needed today.":`${label(kpNow)} — worth a quick look at impacts below.`;
+ $("verdictSub").textContent=ELI5?`Think of Kp as “how shaky Earth’s magnetic bubble is”, scored 0–9. Right now it is ${kpNow.toFixed(2)} (${label(kpNow).toLowerCase()}), and the next 3 days peak at ${peak.toFixed(2)}. ${g===0?"Everyday tech should behave normally.":"See the impact cards for what may be affected."}`:`Kp is ${kpNow.toFixed(2)} (${label(kpNow)}), peaking at ${peak.toFixed(2)} in the 3-day forecast. ${g===0?"GPS, radio, grids and flights are expected to operate normally; aurora stays at high latitudes.":"Impacts scale with the G-level — see cards below."}`;
+ $("updatedAt").textContent=`Last updated: ${new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true})} IST · Latest Kp reading: ${ist(latestKp.time_tag)}`;
+ $("ringNum").textContent=sc; const ring=$("ringVal"); ring.style.strokeDashoffset=String(327-(327*sc/100)); ring.style.stroke=sc<35?"var(--green)":sc<60?"var(--amber)":sc<80?"var(--orange)":"var(--red)";
+ $("scoreLabel").textContent=sc<35?"Calm":sc<60?"Unsettled":sc<80?"Stormy":"Severe";
+ const gb=$("gBadge"); gb.textContent=`G${g} · ${label(kpNow)}`; gb.className="gscale l"+(g===0?0:g===1?1:g===2?2:3);
+ $("kKp").textContent=kpNow.toFixed(2); $("kKpT").textContent=ist(latestKp.time_tag);
+ $("kPeak").textContent=peak.toFixed(2); $("kPeakT").textContent=ist(peakRow.time_tag);
+ $("kWind").textContent=wind?Math.round(wind):"—"; $("kBz").textContent=bz!==null?bz.toFixed(1):"—";
+ $("impacts").innerHTML=impacts(kpNow,wind,bz).map(r=>`<div class="card impact"><span class="level l${r.lvl}">${r.levelName}</span><h3>${r.t}</h3><p>${ELI5?r.eli5:r.tech}</p><p style="margin-top:10px;color:var(--text);font-size:13px"><b>Recommended action:</b> ${r.act}</p></div>`).join("");
+ // 24h strip: last 8 Kp rows
+ const last8=[...kp].sort((a,b)=>a.time_tag<b.time_tag?-1:1).slice(-8);
+ $("strip24").innerHTML=last8.map(r=>`<div class="cell"><b>Kp ${Number(r.Kp).toFixed(2)}</b><br><small style="color:var(--muted)">${ist(r.time_tag)}<br>${label(Number(r.Kp))}</small></div>`).join("");
+ $("thresholds").innerHTML=`<tr><th>If Kp reaches…</th><th>Level</th><th>What changes</th></tr>`+[[4,"Active","Aurora pushes a little further south; still no tech disruption expected."],[5,"G1 minor storm","Weak power-grid fluctuations possible; aurora visible at high latitudes; minor GPS/radio effects."],[7,"G3 strong storm","GPS/HF degradation likely at high latitudes; aurora may reach mid-latitudes; grid operators act."],[9,"G5 extreme storm","Widespread impacts possible; aurora may reach low latitudes; satellite/grid protective actions."]].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ $("alerts").innerHTML=[...(alerts||[])].sort((a,b)=>String(b.issue_datetime||"")<String(a.issue_datetime||"")?-1:1).slice(0,6).map(a=>`<div class="alert"><b>${esc(a.product_id||"NOAA alert")}</b> · <small style="color:var(--muted)">${ist(a.issue_datetime||"")}</small><pre>${esc(String(a.message||"").slice(0,700))}</pre></div>`).join("")||"<p class='hint'>No active alerts returned.</p>";
+ const srows=["0","1","2","3"].filter(k=>scales[k]).map(k=>{const s=scales[k];return `<tr><td>${s.DateStamp}</td><td>R${s.R?.Scale??"—"} ${s.R?.Text||""}${s.R?.MinorProb?` (minor ${s.R.MinorProb}%)`:""}</td><td>S${s.S?.Scale??"—"} ${s.S?.Text||""}${s.S?.Prob?` (${s.S.Prob}%)`:""}</td><td>G${s.G?.Scale??"—"} ${s.G?.Text||""}</td></tr>`}).join("");
+ $("scales").innerHTML=`<tr><th>Date (UTC)</th><th>Radio blackout (R)</th><th>Radiation storm (S)</th><th>Geomagnetic (G)</th></tr>`+srows;
+ // Chart: last 24h observed + forecast
+ const hist=last8.map(r=>({t:r.time_tag,v:Number(r.Kp)})); const fc=kpf.filter(x=>x.time_tag>latestKp.time_tag).slice(0,24).map(x=>({t:x.time_tag,v:Number(x.kp)}));
+ const labels=[...hist,...fc].map(x=>ist(x.t).replace(" IST",""));
+ if(chart)chart.destroy();
+ chart=new Chart($("kpChart"),{type:"line",data:{labels,datasets:[{label:"Kp (observed + forecast)",data:[...hist,...fc].map(x=>x.v),borderColor:"#38bdf8",backgroundColor:"rgba(56,189,248,.15)",fill:true,tension:.3,pointRadius:2},{label:"Storm threshold Kp 5 (G1)",data:labels.map(()=>5),borderColor:"#f87171",borderDash:[6,6],pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:9,title:{display:true,text:"Kp index"}},x:{ticks:{maxTicksLimit:8,color:"#9fb0cc"}}},plugins:{legend:{labels:{color:"#e8eefb"}}}}});
+}
+$("eli5Btn").addEventListener("click",e=>{ELI5=!ELI5;e.currentTarget.setAttribute("aria-pressed",ELI5);load()});
+$("glossaryBtn").addEventListener("click",e=>{const d=$("glossary");d.classList.toggle("open");e.currentTarget.setAttribute("aria-expanded",d.classList.contains("open"))});
+$("refreshBtn").addEventListener("click",load);
+load(); setInterval(load,15*60*1000);
+</script>
+</body>
+</html>
