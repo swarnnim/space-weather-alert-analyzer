@@ -5,7 +5,10 @@
 Built by **Swarnnim Agnihotri** for **PromptWars × 7Blocks** (Problem #4: Space Weather Alert Analyzer).
 
 ## Live demo
-Deployed static site (link added at submission): GitHub Pages — see repository About / submission form.
+**https://swarnnim.github.io/space-weather-alert-analyzer/** (GitHub Pages, publicly accessible)
+
+![Desktop hero — verdict, score and impact cards](screenshots/desktop-hero.png)
+![3-day Kp timeline chart](screenshots/desktop-chart.png)
 
 ## The problem
 Space-weather alerts exist (NOAA SWPC), but they speak in Kp indices, G-scales and Bz values. A traveller, pilot, farmer using GPS, or aurora-chaser cannot answer the only question that matters: **"Should I care today, and what does it change for me?"**
@@ -40,7 +43,7 @@ Vanilla HTML/CSS/JS + Chart.js (CDN). No build step, no API keys, no backend. Op
 See [PROMPTS.md](PROMPTS.md) — every build prompt logged verbatim, in sequence.
 
 ## Screenshots
-See `screenshots/` (added at submission: hero + impact cards, chart, mobile view).
+See `screenshots/` — desktop hero, 3-day chart, and mobile hero, captured against live NOAA data on 9 Dec 2026.
 
 ## Honesty notes
 Not an official NOAA product. For awareness only — not for operational, aviation or safety decisions. Aurora estimates are approximate. Risk is never exaggerated: thresholds are shown so users can see exactly what would change the verdict.

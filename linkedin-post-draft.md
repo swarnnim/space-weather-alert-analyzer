@@ -19,8 +19,8 @@ What it does:
 
 Built solo with AI prompting (every prompt logged in the repo), vanilla JS + Chart.js, deployed as a static site.
 
-🔗 Live: [LIVE LINK]
-💻 Repo + prompts: [REPO LINK]
+🔗 Live: https://swarnnim.github.io/space-weather-alert-analyzer/
+💻 Repo + prompts: https://github.com/swarnnim/space-weather-alert-analyzer
 
 @7BLOCKS × @Hack2skill
 
