@@ -100,7 +100,7 @@ footer{color:var(--muted);font-size:13px;margin-top:36px;border-top:1px solid va
 
 <section><h2>What it means for everyday tech</h2><p class="hint" id="impactHint">Impact levels are derived from the live Kp/G-scale using NOAA’s published effect descriptions — context, not alarm.</p><div class="grid" id="impacts"></div></section>
 
-<section><h2>Next 3 days — Kp timeline</h2><p class="hint">Observed (solid history) and forecast Kp in 3-hour steps. The dashed line marks Kp 5, where a geomagnetic storm (G1) begins.</p><div class="card chartBox"><canvas id="kpChart" aria-label="Kp index timeline chart"></canvas></div></section>
+<section><h2>Next 3 days — Kp timeline</h2><p class="hint">Observed (solid history) and forecast Kp in 3-hour steps. The dashed line marks Kp 5, where a geomagnetic storm (G1) begins.</p><div class="card chartBox"><canvas id="kpChart" role="img" aria-label="Kp index timeline chart"></canvas><p class="hint" id="chartSummary" aria-live="polite"></p></div></section>
 
 <section><h2>What changed in the last 24 hours</h2><p class="hint">Recent 3-hour Kp readings, newest last. Times shown in IST.</p><div class="strip" id="strip24"></div></section>
 
@@ -133,10 +133,12 @@ const SAMPLE={
  scales:{"0":{DateStamp:"2026-12-09",R:{Scale:"0",Text:"none"},S:{Scale:"0",Text:"none"},G:{Scale:"0",Text:"none"}}},
  wind:[{time_tag:"2026-12-09T08:00:00",proton_speed:380,active:true}], mag:[{time_tag:"2026-12-09T08:00:00",bz_gsm:1.2,bt:4.1,active:true}]
 };
-let ELI5=false, chart=null, sampleUsed=false;
+let ELI5=false, chart=null, sampleUsed=false, DATA=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byTime=(a,b)=>a.time_tag<b.time_tag?-1:a.time_tag>b.time_tag?1:0;
 const $=id=>document.getElementById(id);
-const ist=t=>{try{return new Date(t.replace(" ","T")+(t.includes("Z")?"":"Z")).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST"}catch(e){return t}};
-async function getJSON(url,key){try{const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){sampleUsed=true;return SAMPLE[key]}}
+const ist=t=>{if(!t)return "—";const d=new Date(String(t).replace(" ","T")+(String(t).includes("Z")?"":"Z"));return isNaN(d)?String(t):d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST"};
+async function getJSON(url,key){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),8000);try{const r=await fetch(url,{cache:"no-store",signal:ctl.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}catch(e){sampleUsed=true;return SAMPLE[key]}finally{clearTimeout(timer)}}
 function gFromKp(kp){return kp>=9?5:kp>=8?4:kp>=7?3:kp>=6?2:kp>=5?1:0}
 function label(kp){return kp<2?"Quiet":kp<3?"Quiet to unsettled":kp<4?"Unsettled":kp<5?"Active":kp<6?"Minor storm (G1)":kp<7?"Moderate storm (G2)":kp<8?"Strong storm (G3)":kp<9?"Severe storm (G4)":"Extreme storm (G5)"}
 function auroraLat(kp){return Math.max(45,Math.round(67-kp*2.2))} // approx equatorward boundary rule of thumb
@@ -161,12 +163,17 @@ function score(kp,peak,wind,bz){
 async function load(){
  sampleUsed=false; $("livePill").textContent="● Updating…";
  const [kp,kpf,alerts,scales,windArr,magArr]=await Promise.all([getJSON(FEEDS.kp,"kp"),getJSON(FEEDS.kpf,"kpf"),getJSON(FEEDS.alerts,"alerts"),getJSON(FEEDS.scales,"scales"),getJSON(FEEDS.wind,"wind"),getJSON(FEEDS.mag,"mag")]);
- const latestKp=[...kp].sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1);
+ DATA={kp:kp?.length?kp:SAMPLE.kp,kpf:kpf?.length?kpf:SAMPLE.kpf,alerts:alerts||[],scales:scales||SAMPLE.scales,windArr:windArr||[],magArr:magArr||[],sampleUsed};
+ render(DATA);
+}
+function render({kp,kpf,alerts,scales,windArr,magArr,sampleUsed}){
+ const kpSorted=[...kp].sort(byTime);
+ const latestKp=kpSorted.at(-1)||SAMPLE.kp.at(-1);
  const kpNow=Number(latestKp.Kp??latestKp.kp??0);
- const fut=kpf.filter(x=>x.observed!=="observed"); const peakRow=(fut.length?fut:kpf).reduce((m,x)=>Number(x.kp)>Number(m.kp)?x:m,(fut[0]||kpf[0]));
+ const fut=kpf.filter(x=>x.observed!=="observed"); const peakPool=fut.length?fut:kpf; const peakRow=peakPool.reduce((m,x)=>Number(x.kp)>Number(m.kp)?x:m,peakPool[0]||{kp:0,time_tag:latestKp.time_tag});
  const peak=Number(peakRow.kp);
- const windRow=[...windArr].filter(x=>x.active).sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1)||windArr.at(-1);
- const magRow=[...magArr].filter(x=>x.active).sort((a,b)=>a.time_tag<b.time_tag?-1:1).at(-1)||magArr.at(-1);
+ const windRow=[...windArr].filter(x=>x.active).sort(byTime).at(-1)||windArr.at(-1);
+ const magRow=[...magArr].filter(x=>x.active).sort(byTime).at(-1)||magArr.at(-1);
  const wind=windRow?Number(windRow.proton_speed):null, bz=magRow?Number(magRow.bz_gsm):null;
  const g=gFromKp(kpNow), sc=score(kpNow,peak,wind,bz);
  $("sampleNotice").style.display=sampleUsed?"block":"none";
@@ -179,26 +186,28 @@ async function load(){
  const gb=$("gBadge"); gb.textContent=`G${g} · ${label(kpNow)}`; gb.className="gscale l"+(g===0?0:g===1?1:g===2?2:3);
  $("kKp").textContent=kpNow.toFixed(2); $("kKpT").textContent=ist(latestKp.time_tag);
  $("kPeak").textContent=peak.toFixed(2); $("kPeakT").textContent=ist(peakRow.time_tag);
- $("kWind").textContent=wind?Math.round(wind):"—"; $("kBz").textContent=bz!==null?bz.toFixed(1):"—";
+ $("kWind").textContent=wind!==null&&Number.isFinite(wind)?Math.round(wind):"—"; $("kBz").textContent=bz!==null?bz.toFixed(1):"—";
  $("impacts").innerHTML=impacts(kpNow,wind,bz).map(r=>`<div class="card impact"><span class="level l${r.lvl}">${r.levelName}</span><h3>${r.t}</h3><p>${ELI5?r.eli5:r.tech}</p><p style="margin-top:10px;color:var(--text);font-size:13px"><b>Recommended action:</b> ${r.act}</p></div>`).join("");
  // 24h strip: last 8 Kp rows
- const last8=[...kp].sort((a,b)=>a.time_tag<b.time_tag?-1:1).slice(-8);
+ const last8=kpSorted.slice(-8);
  $("strip24").innerHTML=last8.map(r=>`<div class="cell"><b>Kp ${Number(r.Kp).toFixed(2)}</b><br><small style="color:var(--muted)">${ist(r.time_tag)}<br>${label(Number(r.Kp))}</small></div>`).join("");
- $("thresholds").innerHTML=`<tr><th>If Kp reaches…</th><th>Level</th><th>What changes</th></tr>`+[[4,"Active","Aurora pushes a little further south; still no tech disruption expected."],[5,"G1 minor storm","Weak power-grid fluctuations possible; aurora visible at high latitudes; minor GPS/radio effects."],[7,"G3 strong storm","GPS/HF degradation likely at high latitudes; aurora may reach mid-latitudes; grid operators act."],[9,"G5 extreme storm","Widespread impacts possible; aurora may reach low latitudes; satellite/grid protective actions."]].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
- const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ // thresholds table is static — rendered once at startup (renderThresholds), not on every refresh
  $("alerts").innerHTML=[...(alerts||[])].sort((a,b)=>String(b.issue_datetime||"")<String(a.issue_datetime||"")?-1:1).slice(0,6).map(a=>`<div class="alert"><b>${esc(a.product_id||"NOAA alert")}</b> · <small style="color:var(--muted)">${ist(a.issue_datetime||"")}</small><pre>${esc(String(a.message||"").slice(0,700))}</pre></div>`).join("")||"<p class='hint'>No active alerts returned.</p>";
- const srows=["0","1","2","3"].filter(k=>scales[k]).map(k=>{const s=scales[k];return `<tr><td>${s.DateStamp}</td><td>R${s.R?.Scale??"—"} ${s.R?.Text||""}${s.R?.MinorProb?` (minor ${s.R.MinorProb}%)`:""}</td><td>S${s.S?.Scale??"—"} ${s.S?.Text||""}${s.S?.Prob?` (${s.S.Prob}%)`:""}</td><td>G${s.G?.Scale??"—"} ${s.G?.Text||""}</td></tr>`}).join("");
+ const srows=["0","1","2","3"].filter(k=>scales[k]).map(k=>{const s=scales[k];return `<tr><td>${esc(s.DateStamp)}</td><td>R${esc(s.R?.Scale??"—")} ${esc(s.R?.Text||"")}${s.R?.MinorProb?` (minor ${esc(s.R.MinorProb)}%)`:""}</td><td>S${esc(s.S?.Scale??"—")} ${esc(s.S?.Text||"")}${s.S?.Prob?` (${esc(s.S.Prob)}%)`:""}</td><td>G${esc(s.G?.Scale??"—")} ${esc(s.G?.Text||"")}</td></tr>`}).join("");
  $("scales").innerHTML=`<tr><th>Date (UTC)</th><th>Radio blackout (R)</th><th>Radiation storm (S)</th><th>Geomagnetic (G)</th></tr>`+srows;
  // Chart: last 24h observed + forecast
  const hist=last8.map(r=>({t:r.time_tag,v:Number(r.Kp)})); const fc=kpf.filter(x=>x.time_tag>latestKp.time_tag).slice(0,24).map(x=>({t:x.time_tag,v:Number(x.kp)}));
  const labels=[...hist,...fc].map(x=>ist(x.t).replace(" IST",""));
  if(chart)chart.destroy();
  chart=new Chart($("kpChart"),{type:"line",data:{labels,datasets:[{label:"Kp (observed + forecast)",data:[...hist,...fc].map(x=>x.v),borderColor:"#38bdf8",backgroundColor:"rgba(56,189,248,.15)",fill:true,tension:.3,pointRadius:2},{label:"Storm threshold Kp 5 (G1)",data:labels.map(()=>5),borderColor:"#f87171",borderDash:[6,6],pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:9,title:{display:true,text:"Kp index"}},x:{ticks:{maxTicksLimit:8,color:"#9fb0cc"}}},plugins:{legend:{labels:{color:"#e8eefb"}}}}});
+ const vals=[...hist,...fc].map(x=>x.v); const chartText=`Chart data in words: Kp ranges ${Math.min(...vals).toFixed(2)} to ${Math.max(...vals).toFixed(2)} across the last 24 hours and the 3-day forecast; the forecast peak is ${peak.toFixed(2)} at ${ist(peakRow.time_tag)}. The storm threshold is Kp 5 (G1).`;
+ $("chartSummary").textContent=chartText; $("kpChart").setAttribute("aria-label",chartText);
 }
-$("eli5Btn").addEventListener("click",e=>{ELI5=!ELI5;e.currentTarget.setAttribute("aria-pressed",ELI5);load()});
+function renderThresholds(){$("thresholds").innerHTML=`<tr><th scope="col">If Kp reaches…</th><th scope="col">Level</th><th scope="col">What changes</th></tr>`+[[4,"Active","Aurora pushes a little further south; still no tech disruption expected."],[5,"G1 minor storm","Weak power-grid fluctuations possible; aurora visible at high latitudes; minor GPS/radio effects."],[7,"G3 strong storm","GPS/HF degradation likely at high latitudes; aurora may reach mid-latitudes; grid operators act."],[9,"G5 extreme storm","Widespread impacts possible; aurora may reach low latitudes; satellite/grid protective actions."]].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}
+$("eli5Btn").addEventListener("click",e=>{ELI5=!ELI5;e.currentTarget.setAttribute("aria-pressed",ELI5);if(DATA)render(DATA);else load()});
 $("glossaryBtn").addEventListener("click",e=>{const d=$("glossary");d.classList.toggle("open");e.currentTarget.setAttribute("aria-expanded",d.classList.contains("open"))});
 $("refreshBtn").addEventListener("click",load);
-load(); setInterval(load,15*60*1000);
+renderThresholds(); load(); setInterval(()=>{if(document.visibilityState==="visible")load()},15*60*1000);
 </script>
 </body>
 </html>
